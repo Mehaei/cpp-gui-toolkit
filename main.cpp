@@ -1,3 +1,9 @@
+/*
+ * @Author: 胖胖很瘦
+ * @Date: 2025-08-06 11:36:07
+ * @LastEditors: 胖胖很瘦
+ * @LastEditTime: 2025-08-06 11:49:37
+ */
 #include <QApplication>
 #include <QStyleFactory>
 #include "app/MainWindow.h"

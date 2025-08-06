@@ -34,10 +34,48 @@ set(CMAKE_AUTORCC ON)
 add_subdirectory(app)
 add_subdirectory(lib)
 
+# 跨平台图标适配
+set(APP_ICON_MAC assets/appicon.icns)
+set(APP_ICON_WIN assets/appicon.ico)
+set(APP_ICON_LINUX assets/appicon.png)
+
+set(EXTRA_RESOURCES)
+
+if(APPLE)
+    if(EXISTS ${CMAKE_SOURCE_DIR}/${APP_ICON_MAC})
+        set(MACOSX_BUNDLE_ICON_FILE appicon.icns)
+        set_source_files_properties(${APP_ICON_MAC} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+        list(APPEND EXTRA_RESOURCES ${APP_ICON_MAC})
+        message(STATUS "Using macOS app icon: ${APP_ICON_MAC}")
+    else()
+        message(WARNING "No macOS app icon found, using default.")
+    endif()
+elseif(WIN32)
+    if(EXISTS ${CMAKE_SOURCE_DIR}/${APP_ICON_WIN})
+        set(WIN_ICON_RC ${CMAKE_BINARY_DIR}/appicon.rc)
+        file(WRITE ${WIN_ICON_RC} "IDI_ICON1 ICON DISCARDABLE \"${CMAKE_SOURCE_DIR}/${APP_ICON_WIN}\"\n")
+        set_source_files_properties(${WIN_ICON_RC} PROPERTIES HEADER_FILE_ONLY TRUE)
+        set(APP_ICON_RESOURCE ${WIN_ICON_RC})
+        message(STATUS "Using Windows app icon: ${APP_ICON_WIN}")
+    else()
+        message(WARNING "No Windows app icon found, using default.")
+    endif()
+elseif(UNIX)
+    if(EXISTS ${CMAKE_SOURCE_DIR}/${APP_ICON_LINUX})
+        message(STATUS "Using Linux app icon: ${APP_ICON_LINUX}")
+        # Linux图标主要用于.desktop文件和AppImage
+        list(APPEND EXTRA_RESOURCES ${APP_ICON_LINUX})
+    else()
+        message(WARNING "No Linux app icon found, using default.")
+    endif()
+endif()
+
 # 创建可执行文件
-add_executable(${PROJECT_NAME} 
-    main.cpp
-)
+if(WIN32 AND APP_ICON_RESOURCE)
+    add_executable(${PROJECT_NAME} WIN32 main.cpp ${APP_ICON_RESOURCE})
+else()
+    add_executable(${PROJECT_NAME} main.cpp ${EXTRA_RESOURCES})
+endif()
 
 # 链接库
 target_link_libraries(${PROJECT_NAME} 

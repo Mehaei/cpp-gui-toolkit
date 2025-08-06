@@ -1,21 +1,21 @@
 #include "MainWindow.h"
-#include "../lib/date_utils.h"
+#include "widgets/Md5Widget.h"
+#include "widgets/UuidWidget.h"
+#include "widgets/TimestampWidget.h"
+#include <QHBoxLayout>
+#include <QTreeWidget>
+#include <QStackedWidget>
 #include <QApplication>
 #include <QScreen>
+#include <QMap>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setupUI();
     setupConnections();
-    
-    // 设置窗口标题
-    setWindowTitle("C++ GUI Toolkit - 日期计算器");
-    
-    // 设置窗口大小
-    resize(400, 300);
-    
-    // 居中显示窗口
+    setWindowTitle("C++ GUI Toolkit");
+    resize(800, 520);
     if (auto screen = QApplication::primaryScreen()) {
         QRect screenGeometry = screen->geometry();
         int x = (screenGeometry.width() - width()) / 2;
@@ -26,111 +26,70 @@ MainWindow::MainWindow(QWidget *parent)
 
 void MainWindow::setupUI()
 {
-    // 创建中央部件
     m_centralWidget = new QWidget(this);
     setCentralWidget(m_centralWidget);
-    
-    // 创建主布局
-    m_mainLayout = new QVBoxLayout(m_centralWidget);
-    m_mainLayout->setSpacing(20);
-    m_mainLayout->setContentsMargins(30, 30, 30, 30);
-    
-    // 创建标题标签
-    m_titleLabel = new QLabel("C++ GUI 工具箱", this);
-    m_titleLabel->setAlignment(Qt::AlignCenter);
-    m_titleLabel->setStyleSheet(
-        "QLabel { "
-        "font-size: 24px; "
-        "font-weight: bold; "
-        "color: #2c3e50; "
-        "margin-bottom: 10px; "
-        "}"
+    auto* mainLayout = new QHBoxLayout(m_centralWidget);
+    mainLayout->setContentsMargins(0, 0, 0, 0);
+    mainLayout->setSpacing(0);
+
+    // 左侧树形菜单
+    m_menuTree = new QTreeWidget(this);
+    m_menuTree->setHeaderHidden(true);
+    m_menuTree->setFixedWidth(200);
+    m_menuTree->setStyleSheet(
+        "QTreeWidget { background: #23272e; color: #fff; border: none; font-size: 16px; }"
+        "QTreeWidget::item:selected { background: #2ecc71; color: #fff; border-radius: 6px; }"
+        "QTreeWidget::item { padding: 12px 8px; margin: 4px; border-radius: 6px; }"
     );
-    m_mainLayout->addWidget(m_titleLabel);
-    
-    // 创建当前日期标签
-    m_currentDateLabel = new QLabel(this);
-    m_currentDateLabel->setAlignment(Qt::AlignCenter);
-    m_currentDateLabel->setStyleSheet(
-        "QLabel { "
-        "font-size: 16px; "
-        "color: #34495e; "
-        "padding: 10px; "
-        "background-color: #ecf0f1; "
-        "border-radius: 5px; "
-        "}"
-    );
-    m_mainLayout->addWidget(m_currentDateLabel);
-    
-    // 更新当前日期显示
-    QString currentDate = DateUtils::getCurrentDateString();
-    m_currentDateLabel->setText(QString("当前日期: %1").arg(currentDate));
-    
-    // 创建按钮布局
-    m_buttonLayout = new QHBoxLayout();
-    m_buttonLayout->setAlignment(Qt::AlignCenter);
-    
-    // 创建计算按钮
-    m_calculateButton = new QPushButton("计算 3 天后日期", this);
-    m_calculateButton->setStyleSheet(
-        "QPushButton { "
-        "font-size: 16px; "
-        "padding: 12px 24px; "
-        "background-color: #3498db; "
-        "color: white; "
-        "border: none; "
-        "border-radius: 6px; "
-        "min-width: 150px; "
-        "}"
-        "QPushButton:hover { "
-        "background-color: #2980b9; "
-        "}"
-        "QPushButton:pressed { "
-        "background-color: #21618c; "
-        "}"
-    );
-    m_buttonLayout->addWidget(m_calculateButton);
-    
-    m_mainLayout->addLayout(m_buttonLayout);
-    
-    // 创建结果显示标签
-    m_resultLabel = new QLabel("点击按钮计算日期", this);
-    m_resultLabel->setAlignment(Qt::AlignCenter);
-    m_resultLabel->setStyleSheet(
-        "QLabel { "
-        "font-size: 16px; "
-        "color: #27ae60; "
-        "padding: 15px; "
-        "background-color: #d5f4e6; "
-        "border: 2px solid #27ae60; "
-        "border-radius: 8px; "
-        "margin-top: 10px; "
-        "}"
-    );
-    m_mainLayout->addWidget(m_resultLabel);
-    
-    // 添加弹性空间
-    m_mainLayout->addStretch();
+    mainLayout->addWidget(m_menuTree);
+
+    // 右侧内容区
+    m_stackWidget = new QStackedWidget(this);
+    mainLayout->addWidget(m_stackWidget, 1);
+
+    // 工具页面
+    m_md5Widget = new Md5Widget(this);
+    m_uuidWidget = new UuidWidget(this);
+    m_timestampWidget = new TimestampWidget(this);
+
+    // 添加分组和工具项
+    addToolPage("加密/编码", "MD5加密", m_md5Widget);
+    addToolPage("生成器", "UUID生成", m_uuidWidget);
+    addToolPage("时间工具", "时间转时间戳", m_timestampWidget);
+
+    m_menuTree->expandAll();
+    // 默认选中第一个工具
+    auto* firstItem = m_menuTree->topLevelItem(0)->child(0);
+    m_menuTree->setCurrentItem(firstItem);
+    m_stackWidget->setCurrentIndex(0);
 }
 
 void MainWindow::setupConnections()
 {
-    connect(m_calculateButton, &QPushButton::clicked, 
-            this, &MainWindow::onCalculateButtonClicked);
+    connect(m_menuTree, &QTreeWidget::itemClicked, this, &MainWindow::handleMenuItemClicked);
 }
 
-void MainWindow::onCalculateButtonClicked()
+void MainWindow::addToolPage(const QString& group, const QString& name, QWidget* page)
 {
-    // 调用日期工具库计算 3 天后的日期
-    QString resultDate = DateUtils::addDaysToCurrent(3);
-    QString currentDate = DateUtils::getCurrentDateString();
-    
-    QString resultText = QString("当前日期: %1\n3 天后日期: %2")
-                        .arg(currentDate)
-                        .arg(resultDate);
-    
-    m_resultLabel->setText(resultText);
-    
-    // 更新按钮文本
-    m_calculateButton->setText("重新计算");
+    // 查找分组
+    QTreeWidgetItem* groupItem = nullptr;
+    for (int i = 0; i < m_menuTree->topLevelItemCount(); ++i) {
+        if (m_menuTree->topLevelItem(i)->text(0) == group) {
+            groupItem = m_menuTree->topLevelItem(i);
+            break;
+        }
+    }
+    if (!groupItem) {
+        groupItem = new QTreeWidgetItem(m_menuTree, QStringList() << group);
+    }
+    auto* toolItem = new QTreeWidgetItem(groupItem, QStringList() << name);
+    int pageIndex = m_stackWidget->addWidget(page);
+    m_itemToPageIndex[toolItem] = pageIndex;
+}
+
+void MainWindow::handleMenuItemClicked(QTreeWidgetItem* item, int column)
+{
+    if (m_itemToPageIndex.contains(item)) {
+        m_stackWidget->setCurrentIndex(m_itemToPageIndex[item]);
+    }
 } 
